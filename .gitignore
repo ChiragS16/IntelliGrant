@@ -1,0 +1,59 @@
+# Node.js
+node_modules/
+dist/
+build/
+.env
+.env.*
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Vite
+.vite/
+
+# Mac/Windows system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.env
+*.venv
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.coverage
+.mypy_cache/
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+
+# Docker
+*.pid
+*.seed
+*.pid.lock
+
+# Misc
+*.swp
+*.swo
+*.bak
+*.tmp
+*.orig
+.agent/
+
+# Data and Models
+rd-evaluator-api/master_features.csv
+
+# Design folders (unless explicitly needed for docs)
+Sb project design/

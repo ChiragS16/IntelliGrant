@@ -1,0 +1,11 @@
+flask
+flask-cors
+pdfplumber
+sentence-transformers
+faiss-cpu
+xgboost
+scikit-learn
+joblib
+numpy
+pandas
+groq
