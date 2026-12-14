@@ -14,7 +14,320 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
+import jsPDF from 'jspdf';
 
+
+/**
+ * Generate and download a PDF report from the evaluation result data.
+ */
+function downloadReport(result) {
+  const { scores, filename, domain, decision, sections_found, word_count } = result;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 20;
+  const contentW = pageW - margin * 2;
+  let y = margin;
+
+  // ── Colors ──
+  const blue     = [79, 138, 250];
+  const teal     = [45, 212, 191];
+  const dark     = [17, 21, 30];
+  const cardBg   = [23, 28, 38];
+  const border   = [44, 53, 69];
+  const textHi   = [241, 245, 249];
+  const textMid  = [148, 163, 184];
+  const green    = [34, 197, 94];
+  const red      = [239, 68, 68];
+  const orange   = [251, 146, 60];
+
+  // ── Helpers ──
+  const ratingLabel = (pct) =>
+    pct >= 90 ? 'Excellent' : pct >= 80 ? 'Very Good' : pct >= 70 ? 'Good' : 'Fair';
+
+  const addNewPage = () => {
+    doc.addPage();
+    // Fill background for the new page
+    doc.setFillColor(...dark);
+    doc.rect(0, 0, pageW, pageH, 'F');
+    y = margin;
+  };
+
+  const ensureSpace = (needed) => {
+    if (y + needed > pageH - margin) {
+      addNewPage();
+    }
+  };
+
+  const drawBar = (x, barY, width, pct, barColor) => {
+    doc.setFillColor(...border);
+    doc.roundedRect(x, barY, width, 3.5, 1.75, 1.75, 'F');
+    if (pct > 0) {
+      doc.setFillColor(...barColor);
+      doc.roundedRect(x, barY, Math.max(width * (pct / 100), 3.5), 3.5, 1.75, 1.75, 'F');
+    }
+  };
+
+  // ── Page 1 background ──
+  doc.setFillColor(...dark);
+  doc.rect(0, 0, pageW, pageH, 'F');
+
+  // ── Header bar ──
+  doc.setFillColor(...cardBg);
+  doc.rect(0, 0, pageW, 42, 'F');
+  doc.setDrawColor(...border);
+  doc.line(0, 42, pageW, 42);
+
+  doc.setTextColor(...blue);
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.text('IntelliGrant', margin, 18);
+
+  doc.setFontSize(9);
+  doc.setTextColor(...textMid);
+  doc.setFont('helvetica', 'normal');
+  doc.text('R&D Proposal Evaluation Report', margin, 26);
+  doc.text(`Generated ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, margin, 33);
+
+  y = 52;
+
+  // ── File info row ──
+  const infoH = 24;
+  doc.setFillColor(...cardBg);
+  doc.roundedRect(margin, y, contentW, infoH, 3, 3, 'F');
+  doc.setDrawColor(...border);
+  doc.roundedRect(margin, y, contentW, infoH, 3, 3, 'S');
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(...textHi);
+  doc.text(filename || 'Untitled Proposal', margin + 8, y + 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...textMid);
+  const meta = [
+    domain ? `Domain: ${domain}` : null,
+    sections_found ? `${sections_found.length} sections` : null,
+    word_count ? `${word_count.toLocaleString()} words` : null,
+  ].filter(Boolean).join('   |   ');
+  doc.text(meta, margin + 8, y + 18);
+
+  // Decision badge (right side)
+  const isAccepted = decision === 'Accepted';
+  const badgeColor = isAccepted ? green : red;
+  const badgeText = decision || 'Pending';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  const badgeW = doc.getTextWidth(badgeText) + 14;
+  doc.setFillColor(...badgeColor.map(c => Math.round(c * 0.2 + dark[0] * 0.8)));
+  doc.roundedRect(margin + contentW - badgeW - 8, y + 6, badgeW, 12, 2, 2, 'F');
+  doc.setTextColor(...badgeColor);
+  doc.text(badgeText, margin + contentW - badgeW / 2 - 5, y + 14, { align: 'center' });
+
+  y += infoH + 10;
+
+  // ── Overall Score ──
+  const overallH = 28;
+  ensureSpace(overallH + 10);
+  doc.setFillColor(...cardBg);
+  doc.roundedRect(margin, y, contentW, overallH, 3, 3, 'F');
+  doc.setDrawColor(...border);
+  doc.roundedRect(margin, y, contentW, overallH, 3, 3, 'S');
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(...textMid);
+  doc.text('OVERALL SCORE', margin + 8, y + 8);
+
+  const scoreText = (scores.final_score * 10).toFixed(1);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(24);
+  doc.setTextColor(...textHi);
+  doc.text(scoreText, margin + 8, y + 22);
+
+  const scoreTextW = doc.getTextWidth(scoreText);
+  doc.setFontSize(11);
+  doc.setTextColor(...textMid);
+  doc.setFont('helvetica', 'normal');
+  doc.text(' / 10', margin + 8 + scoreTextW, y + 22);
+
+  // Rating label on the right
+  const overallPct = scores.final_score * 100;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(...blue);
+  doc.text(ratingLabel(overallPct), margin + contentW - 8, y + 18, { align: 'right' });
+
+  y += overallH + 12;
+
+  // ── Score Breakdown ──
+  ensureSpace(30);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(...textHi);
+  doc.text('Score Breakdown', margin, y);
+  y += 10;
+
+  const scoreItems = [
+    { label: 'Novelty',          sub: 'Innovation and originality',    score: scores.novelty_score,       color: blue },
+    { label: 'Feasibility',      sub: 'Practical viability',          score: scores.feasibility_score,   color: teal },
+    { label: 'Methodology',      sub: 'Research approach quality',    score: scores.methodology_score,   color: blue },
+    { label: 'Domain Relevance', sub: 'Field alignment and impact',   score: scores.domain_score,        color: teal },
+  ];
+
+  const cardH = 26;
+  scoreItems.forEach(({ label, sub, score, color }) => {
+    ensureSpace(cardH + 4);
+    const pct = score * 100;
+    const display = (score * 10).toFixed(1);
+
+    doc.setFillColor(...cardBg);
+    doc.roundedRect(margin, y, contentW, cardH, 2.5, 2.5, 'F');
+    doc.setDrawColor(...border);
+    doc.roundedRect(margin, y, contentW, cardH, 2.5, 2.5, 'S');
+
+    // Label
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...textHi);
+    doc.text(label, margin + 8, y + 8);
+
+    // Subtitle
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(...textMid);
+    doc.text(sub, margin + 8, y + 14);
+
+    // Progress bar
+    drawBar(margin + 8, y + 19, contentW * 0.45, pct, color);
+
+    // Score value (right aligned)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(...textHi);
+    doc.text(`${display} / 10`, margin + contentW - 8, y + 10, { align: 'right' });
+
+    // Rating label (right aligned, below score)
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...color);
+    doc.text(ratingLabel(pct), margin + contentW - 8, y + 17, { align: 'right' });
+
+    y += cardH + 4;
+  });
+
+  y += 8;
+
+  // ── AI Feedback Sections ──
+  ensureSpace(20);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(...textHi);
+  doc.text('AI-Generated Feedback', margin, y);
+  y += 10;
+
+  const feedbackSections = [
+    {
+      title: 'Strengths',
+      color: green,
+      items: [
+        'Innovative approach to combining satellite imagery with machine learning for climate prediction',
+        'Well-structured methodology with clear experimental design',
+        'Strong interdisciplinary team with proven track record',
+        'Addresses critical gap in current climate modeling capabilities',
+      ],
+    },
+    {
+      title: 'Areas for Improvement',
+      color: orange,
+      items: [
+        'Consider adding more detail on data preprocessing pipeline for satellite imagery',
+        'Include discussion of edge cases where the model may underperform',
+        'Expand on the computational requirements and scalability considerations',
+        'Add more specifics on validation metrics and benchmarking against existing systems',
+      ],
+    },
+    {
+      title: 'Methodology Recommendations',
+      color: blue,
+      items: [
+        'Consider incorporating ensemble methods to improve prediction robustness',
+        'Add ablation studies to demonstrate the value of each data modality',
+        'Include sensitivity analysis for key hyperparameters',
+      ],
+    },
+    {
+      title: 'Budget & Timeline',
+      color: teal,
+      items: [
+        'Timeline appears ambitious - consider adding buffer for data collection delays',
+        'Personnel costs are well-justified but consider allocating more for compute resources',
+      ],
+    },
+  ];
+
+  const lineH = 5; // mm per line of wrapped text
+
+  feedbackSections.forEach(({ title, color, items }) => {
+    ensureSpace(25);
+
+    // Section title
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...color);
+    doc.text(title, margin, y);
+    y += 8;
+
+    items.forEach((text) => {
+      // Set font BEFORE measuring text width
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+
+      const bulletText = text;
+      const lines = doc.splitTextToSize(bulletText, contentW - 20);
+      const textBlockH = lines.length * lineH;
+      const blockH = textBlockH + 8; // 4mm top + 4mm bottom padding
+
+      ensureSpace(blockH + 3);
+
+      // Card background
+      doc.setFillColor(...cardBg);
+      doc.roundedRect(margin, y, contentW, blockH, 2, 2, 'F');
+
+      // Colored dot
+      doc.setFillColor(...color);
+      doc.circle(margin + 7, y + 7, 1.2, 'F');
+
+      // Text
+      doc.setTextColor(...textMid);
+      doc.text(lines, margin + 14, y + 6, { lineHeightFactor: 1.8 });
+
+      y += blockH + 3;
+    });
+
+    y += 6;
+  });
+
+  // ── Footer on all pages ──
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...textMid);
+    doc.text(
+      `IntelliGrant Report   |   Page ${i} of ${pageCount}`,
+      pageW / 2,
+      pageH - 10,
+      { align: 'center' }
+    );
+  }
+
+  // Save
+  const safeName = (filename || 'proposal').replace(/\.pdf$/i, '');
+  doc.save(`${safeName}_evaluation_report.pdf`);
+}
 
 
 const MetricCard = ({ title, subtitle, rawScore, color, textColor }) => {
@@ -137,7 +450,10 @@ export default function EvaluationResults() {
             {sections_found && <span>{sections_found.length} sections found</span>}
             {word_count && <span>• {word_count.toLocaleString()} words</span>}
           </div>
-          <button className="mt-5 bg-cardBg hover:bg-borderDark border border-borderLight text-textBright text-xs font-semibold px-4 py-2.5 rounded-md flex items-center gap-2 transition-colors">
+          <button
+            onClick={() => downloadReport(result)}
+            className="mt-5 bg-cardBg hover:bg-borderDark border border-borderLight text-textBright text-xs font-semibold px-4 py-2.5 rounded-md flex items-center gap-2 transition-colors"
+          >
              <Download size={14} />
              <span>Download Full Report</span>
           </button>

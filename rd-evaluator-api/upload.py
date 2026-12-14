@@ -2,8 +2,8 @@ from huggingface_hub import HfApi
 import os
 
 api   = HfApi()
-token = ""        # paste your token
-repo  = ""  # your HF username
+token = os.environ.get("HF_TOKEN")        # paste your token
+repo  =  os.environ.get("HF_Username")  # your HF username
 
 files = [
     "app.py",

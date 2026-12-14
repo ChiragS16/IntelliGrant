@@ -106,3 +106,9 @@ src/
 - Ensure weights and domain hints are always synchronized between UI and API.
 - Performance: Ensure batch processing handled loading states gracefully.
 - Accessibility: Use descriptive IDs for interactive elements.
+
+cd frontend
+npm run dev
+
+cd rd-evaluator-api
+python app.py

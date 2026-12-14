@@ -37,22 +37,22 @@ export default function Navbar() {
               </>
             )}
           </NavLink>
-          <NavLink to="/settings" className={navItemClass}>
+          {/* <NavLink to="/settings" className={navItemClass}>
             {({ isActive }) => (
               <>
                 Settings
                 {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primaryBlue"></div>}
               </>
             )}
-          </NavLink>
+          </NavLink> */}
         </div>
       </div>
-      <div className="flex items-center gap-4">
+      {/* <div className="flex items-center gap-4">
         <LogOut className="text-textMuted cursor-pointer hover:text-textBright" size={20} />
         <div className="w-8 h-8 rounded-full overflow-hidden bg-borderDark cursor-pointer ring-2 ring-transparent hover:ring-borderLight transition-all">
           <img src="https://ui-avatars.com/api/?name=User&background=1E2532&color=fff" alt="User Avatar" className="w-full h-full object-cover" />
         </div>
-      </div>
+      </div> */}
     </nav>
   );
 }
